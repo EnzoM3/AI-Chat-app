@@ -48,74 +48,53 @@
                 { role: 'model', text: "Hello! How can I help you today?" }
             ],
 
-            // TODO (Not done yet!): Add the "send" function below.
-            // Remember: in an object, put a comma after "messages: [...]" first!
             async send() {
-                // Step 1: Clean up extra spaces at the start/end of what the student typed.
-                // If the box is empty OR the AI is already busy ("loading" is true), stop early!
                 const cleanText = this.prompt.trim();
                 if (!cleanText || this.loading) return;
                 this.stop == this.loading
-        
 
-                // Step 2: Copy the messages that are ALREADY on screen right now.
-                // Why? So the backend can send them to Gemini as "history" and the AI remembers the chat!
-                const historyToSend = [...this.messages]; 
+                const historyToSend = [...this.messages];
 
-                // Step 3: Add the student's new message to "messages" so it pops up in the chat right away.
-                // Then clear "this.prompt" so the typing box becomes blank again, and turn on "loading".
                 this.messages.push({ role: 'user', text: cleanText });
                 this.prompt = '';
                 this.loading = true;
 
-                // Step 4: Scroll the chat box down so the newest message isn't hidden off-screen.
                 this.scrollToBottom();
 
                 try {
-                    // Step 5: Send a POST request to your FastAPI "/api/chat" route.
-                    // We pack "message" and "history" into JSON text so Python can read it.
                     const response = await fetch('/api/chat', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json'
-                        }, 
+                        },
                         body: JSON.stringify({
                             message: cleanText,
                             history: historyToSend
                         })
                     });
 
-                    // Step 6: Turn the server's JSON answer back into a JavaScript object.
                     const data = await response.json();
 
-                    // If the server returned an error (like status 400 or 500), throw an error so "catch" runs.
                     if (!response.ok) {
                         throw new Error(data.detail || 'Something went wrong with the server.');
-                    } 
+                    }
 
-                    // Step 7: Add Gemini's reply ("data.reply") as a "model" message bubble!
                     this.messages.push({
                         role: 'model',
                         text: data.reply
                     });
                 } catch (error) {
-                    // Step 8: If the internet drops or the server fails, show a friendly error bubble instead of crashing.
                     this.messages.push({
                         role: 'model',
                         text: `Oops! ${error.message}`
                     });
                 } finally {
-                    // Step 9: "finally" ALWAYS runs at the end (whether it succeeded or had an error).
-                    // Turn "loading" back to false so the input and Send button unlock again, then scroll down.
                     this.loading = false;
                     this.scrollToBottom();
                 }
             },
 
-            // TODO (Optional helper to add): Scrolls ".chat-log" to the very bottom.
-            // Tip: Add `x-ref="chatLog"` to your `<div class="chat-log">` in the HTML so `this.$refs.chatLog` finds it!
             scrollToBottom() {
-                // "$nextTick" waits until Alpine finishes updating the HTML bubbles before measuring height.
                 this.$nextTick(() => {
                     const logEl = this.$refs.chatLog;
                     if (logEl) {
