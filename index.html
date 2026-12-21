@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"></html>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Gemini AI Chatbot</title>
+    <script defer src="https://cdn.jsdeliver.net/npm/alpinejs@3.x.x/dist/cdn.min.js">
+</script>
+<style>
+    body { font-family: system-ui, sans-serif; background: #f1f5f9; margin: 0; padding: 24px; }
+    .chat-card { max-width: 720px; margin: 0 auto; background: #ffffff; border-radius: 10px; padding: 20px; border-radius: 10px; padding: 20px; border: 1px solid #cbd5e1; }
+    .chat-log { height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; padding: 8px; background: #f8fafc; border-radius: 8px; }
+    .bubble { max-width: 80%; padding: 10px 14px; border-radius: 8px; white-space: pre-wrap; line-height: 1.45; }
+    .user { align-self: flex-end; background: #0284c7; color: #ffffff; }
+    .model { align-self: flex-end; background: #e2e8f0; color: #0f172a;  }
+    .composer { display: flex; gap: 8px; }
+    .composer input { flex: 1; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 15px; }
+    .composer button { padding: 10px 18px; border: none; border-radius: 6px; background: #0284c7; color: #ffffff; font-weight: 600; cursor: pointer; }
+    .composer button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+</style>
+</head>
+<body>
+    <div class="chat-card" x-data="chatApp()">
+        <h2 style="margin-top: o;">Gemini AI Chatbot</h2>
+
+        <div class="chat-log" x-show="loading">
+            <template x-for="(msg, idx) in messages" :key="idx">
+                <div class="bubble" :class="msg.role" x-text="msg.text"></div>
+
+            </template>
+            <div class="bubble model" x-show="loading">Generating response...</div>
+
+
+        </div>
+        <form class="composer" @submit.prevent="send">
+            <input type="text" x-model="prompt" placeholder="Type your message..." :disabled="loading" />
+            <button type="submit" :disbled="loading || !prompt.trim()">Send</button>
+        </form>
+    </div>
+
+ <script>
+    function chatApp() {
+        return {
+            prompt: '',
+            loading: false,
+            messages: [
+                { role: 'model', text: "Hello! How can I help you today?" }
+            ],
+
+            // TODO (Not done yet!): Add the "send" function below.
+            // Remember: in an object, put a comma after "messages: [...]" first!
+            async send() {
+                // Step 1: Clean up extra spaces at the start/end of what the student typed.
+                // If the box is empty OR the AI is already busy ("loading" is true), stop early!
+                const cleanText = this.prompt.trim();
+                if (!cleanText || this.loading) return;
+                this.stop == this.loading
+        
+
+                // Step 2: Copy the messages that are ALREADY on screen right now.
+                // Why? So the backend can send them to Gemini as "history" and the AI remembers the chat!
+                const historyToSend = [...this.messages]; 
+
+                // Step 3: Add the student's new message to "messages" so it pops up in the chat right away.
+                // Then clear "this.prompt" so the typing box becomes blank again, and turn on "loading".
+                this.messages.push({ role: 'user', text: cleanText });
+                this.prompt = '';
+                this.loading = true;
+
+                // Step 4: Scroll the chat box down so the newest message isn't hidden off-screen.
+                this.scrollToBottom();
+
+                try {
+                    // Step 5: Send a POST request to your FastAPI "/api/chat" route.
+                    // We pack "message" and "history" into JSON text so Python can read it.
+                    const response = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }, 
+                        body: JSON.stringify({
+                            message: cleanText,
+                            history: historyToSend
+                        })
+                    });
+
+                    // Step 6: Turn the server's JSON answer back into a JavaScript object.
+                    const data = await response.json();
+
+                    // If the server returned an error (like status 400 or 500), throw an error so "catch" runs.
+                    if (!response.ok) {
+                        throw new Error(data.detail || 'Something went wrong with the server.');
+                    } 
+
+                    // Step 7: Add Gemini's reply ("data.reply") as a "model" message bubble!
+                    this.messages.push({
+                        role: 'model',
+                        text: data.reply
+                    });
+                } catch (error) {
+                    // Step 8: If the internet drops or the server fails, show a friendly error bubble instead of crashing.
+                    this.messages.push({
+                        role: 'model',
+                        text: `Oops! ${error.message}`
+                    });
+                } finally {
+                    // Step 9: "finally" ALWAYS runs at the end (whether it succeeded or had an error).
+                    // Turn "loading" back to false so the input and Send button unlock again, then scroll down.
+                    this.loading = false;
+                    this.scrollToBottom();
+                }
+            },
+
+            // TODO (Optional helper to add): Scrolls ".chat-log" to the very bottom.
+            // Tip: Add `x-ref="chatLog"` to your `<div class="chat-log">` in the HTML so `this.$refs.chatLog` finds it!
+            scrollToBottom() {
+                // "$nextTick" waits until Alpine finishes updating the HTML bubbles before measuring height.
+                this.$nextTick(() => {
+                    const logEl = this.$refs.chatLog;
+                    if (logEl) {
+                        logEl.scrollTop = logEl.scrollHeight;
+                    }
+                });
+            }
+        };
+    }
+</script>
+
+</body>
+
