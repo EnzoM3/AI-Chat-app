@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gemini AI Chatbot</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f1f5f9; margin: 0; padding: 24px; }
+        .chat-card { max-width: 720px; margin: 0 auto; background: #ffffff; border-radius: 10px; padding: 20px; border: 1px solid #cbd5e1; }
+        .chat-log { height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; padding: 8px; background: #f8fafc; border-radius: 8px; }
+        .bubble { max-width: 80%; padding: 10px 14px; border-radius: 8px; white-space: pre-wrap; line-height: 1.45; }
+        .user { align-self: flex-end; background: #0284c7; color: #ffffff; }
+        .model { align-self: flex-start; background: #e2e8f0; color: #0f172a; }
+        .composer { display: flex; gap: 8px; }
+        .composer input { flex: 1; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 15px; }
+        .composer button { padding: 10px 18px; border: none; border-radius: 6px; background: #0284c7; color: #ffffff; font-weight: 600; cursor: pointer; }
+        .composer button:disabled { opacity: 0.6; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <div class="chat-card" x-data="chatApp()">
+        <h2 style="margin-top: 0;">Gemini AI Chatbot</h2>
+
+        <div class="chat-log" x-ref="chatLog">
+            <template x-for="(msg, idx) in messages" :key="idx">
+                <div class="bubble" :class="msg.role" x-text="msg.text"></div>
+            </template>
+            <div class="bubble model" x-show="loading">Generating response...</div>
+        </div>
+
+        <form class="composer" @submit.prevent="send">
+            <input type="text" x-model="prompt" placeholder="Type your message..." :disabled="loading" />
+            <button type="submit" :disabled="loading || !prompt.trim()">Send</button>
+        </form>
+    </div>
+
+    <script>
+        function chatApp() {
+            return {
+                prompt: '',
+                loading: false,
+                messages: [
+                    { role: 'model', text: 'Hello! How can I help you today?' }
+                ],
+
+                async send() {
+                    const cleanText = this.prompt.trim();
+                    if (!cleanText || this.loading) return;
+
+                    const historyToSend = [...this.messages];
+
+                    this.messages.push({ role: 'user', text: cleanText });
+                    this.prompt = '';
+                    this.loading = true;
+                    this.scrollToBottom();
+
+                    try {
+                        const response = await fetch('/api/chat', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                message: cleanText,
+                                history: historyToSend
+                            })
+                        });
+
+                        const data = await response.json();
+                        if (!response.ok) {
+                            throw new Error(data.detail || 'Something went wrong with the server.');
+                        }
+
+                        this.messages.push({ role: 'model', text: data.reply });
+                    } catch (error) {
+                        this.messages.push({ role: 'model', text: `Oops! ${error.message}` });
+                    } finally {
+                        this.loading = false;
+                        this.scrollToBottom();
+                    }
+                },
+
+                scrollToBottom() {
+                    this.$nextTick(() => {
+                        const logEl = this.$refs.chatLog;
+                        if (logEl) {
+                            logEl.scrollTop = logEl.scrollHeight;
+                        }
+                    });
+                }
+            };
+        }
+    </script>
+</body>
+</html>
